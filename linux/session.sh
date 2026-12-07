@@ -103,9 +103,10 @@ export XDG_RUNTIME_DIR XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=gamescope
 unset DISPLAY WAYLAND_DISPLAY
 
 # --- PipeWire: the user's own services, socket-started, started here in case nothing has asked for them yet. Wine's
-# winepulse talks to pipewire-pulse.
+# winepulse talks to pipewire-pulse. --no-block: a unit that hangs never holds the session; the wait for pulse's
+# socket below says whether sound is there.
 systemctl --user import-environment XDG_RUNTIME_DIR XDG_SESSION_TYPE XDG_CURRENT_DESKTOP 2>/dev/null || true
-systemctl --user start pipewire.socket pipewire-pulse.socket pipewire.service wireplumber.service \
+systemctl --user start --no-block pipewire.socket pipewire-pulse.socket pipewire.service wireplumber.service \
   pipewire-pulse.service || printf 'session: PipeWire did not start (systemctl --user); the game will have no sound\n'
 for _ in $(seq 50); do
   [[ -S "$XDG_RUNTIME_DIR/pulse/native" ]] && break
