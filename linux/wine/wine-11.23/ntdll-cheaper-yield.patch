@@ -1,15 +1,15 @@
 ntdll: Sleep(0), a non-alertable NtDelayExecution with a zero timeout, yields without asking whether another thread
 ran.
 
-For WineHQ's wine-11.23, applied by linux/wine/build-wine.sh (variant larp). Written and measured for the Leonida
-D3D12 runtime, a sibling Xbox-Series-to-D3D12 layer that guards title memory the way larp does. License: LGPL-2.1-or-later,
+For WineHQ's wine-11.23, applied by linux/wine/build-wine.sh (variant larp). Written and measured for a sibling
+Xbox-Series-to-D3D12 runtime that guards title memory the way larp does. License: LGPL-2.1-or-later,
 as the Wine source it changes.
 
 Why. NtDelayExecution(FALSE, 0) returns NtYieldExecution(), which brackets its sched_yield() with two
 getrusage(RUSAGE_THREAD) calls (WineHQ 146c2631276b, 2024, no reason given in the commit or its merge request) to
 return STATUS_NO_YIELD_PERFORMED when nothing else ran, which SwitchToThread reports as FALSE. Through Sleep(0) the
 answer is thrown away: SleepEx() keeps no status but STATUS_USER_APC, which a non-alertable delay never returns. The
-title Leonida runs spins on Sleep(0) (its import with ecx 0, discarded result; kernelbase Sleep -> NtDelayExecution),
+title the runtime runs spins on Sleep(0) (its import with ecx 0, discarded result; kernelbase Sleep -> NtDelayExecution),
 which is where 4.6% of the title threads' samples were spent in a 60 s perf of a dense walk (2026-12-05), the two
 getrusage calls and their syscall entries well over half of it.
 

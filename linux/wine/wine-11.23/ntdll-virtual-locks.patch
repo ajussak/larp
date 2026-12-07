@@ -1,14 +1,14 @@
 ntdll: the address space's lock shared by its queries, by protection changes within a 64 KiB block and by the write
 watch calls the kernel answers; the faults of the pages an application guards answered without it.
 
-For WineHQ's wine-11.23, applied by linux/wine/build-wine.sh (variant larp). Written and measured for the Leonida
-D3D12 runtime, a sibling Xbox-Series-to-D3D12 layer that guards title memory the way larp does. License: LGPL-2.1-or-later,
+For WineHQ's wine-11.23, applied by linux/wine/build-wine.sh (variant larp). Written and measured for a sibling
+Xbox-Series-to-D3D12 runtime that guards title memory the way larp does. License: LGPL-2.1-or-later,
 as the Wine source it changes.
 
 Why. Every call on the address space in dlls/ntdll/unix/virtual.c (VirtualProtect, VirtualQuery, QueryWorkingSetEx,
-GetWriteWatch, ResetWriteWatch, and every page fault handled) takes one recursive mutex, virtual_mutex. Leonida's
-D3D12 runtime guards title memory from several threads at once, so most of the cost of those calls is waiting for the
-others: leonida-osbench under wine-11.23 (2026-12-01, i7-10700KF), a 64 KiB VirtualProtect with 7 other threads
+GetWriteWatch, ResetWriteWatch, and every page fault handled) takes one recursive mutex, virtual_mutex. That
+runtime guards title memory from several threads at once, so most of the cost of those calls is waiting for the
+others: the runtime's OS benchmark under wine-11.23 (2026-12-01, i7-10700KF), a 64 KiB VirtualProtect with 7 other threads
 changing protections, 54.5 us on average and 1.4 ms at the 99th percentile, against 3.2 us alone.
 
 What changes.
@@ -27,7 +27,7 @@ What changes.
 - alloc_pages_vprot publishes a protection table with a compare-and-swap, as two shared holders may make one at once;
 - PAGEMAP_SCAN asks for 512 regions at a time instead of 256.
 
-Measured (leonida-osbench, i7-10700KF, kernel 7.3, 2026-12-01; wine-11.23 with and without this patch, built by
+Measured (the runtime's OS benchmark, i7-10700KF, kernel 7.3, 2026-12-01; wine-11.23 with and without this patch, built by
 build-wine.sh from the same tree, three runs each taken in turns; medians of the runs, median / 99th percentile /
 mean in us):
 - VirtualQuery with 7 other threads changing protections: 3.5 / 598 / 27.6 without, 1.1 / 7.8 / 1.8 with.

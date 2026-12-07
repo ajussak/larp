@@ -1,10 +1,10 @@
 wineboot and winedbg: no window while a prefix is made, and none when a program crashes.
 
-For WineHQ's wine-11.23, applied by linux/wine/build-wine.sh (variant larp). Written and measured for the Leonida
-D3D12 runtime, a sibling Xbox-Series-to-D3D12 layer that guards title memory the way larp does. License: LGPL-2.1-or-later,
+For WineHQ's wine-11.23, applied by linux/wine/build-wine.sh (variant larp). Written and measured for a sibling
+Xbox-Series-to-D3D12 runtime that guards title memory the way larp does. License: LGPL-2.1-or-later,
 as the Wine source it changes.
 
-Why. Two windows interrupt every flow Leonida has on Linux, and neither carries anything a log does not.
+Why. Two windows interrupt every flow the runtime has on Linux, and neither carries anything a log does not.
 
 - The prefix window. On a fresh prefix, after every Wine build (wine.inf's timestamp moves, update_timestamp()
   wineboot.c:120), and whenever `wineboot -u` runs, which forces the update, update_wineprefix() raises IDD_WAITDLG:
@@ -32,8 +32,8 @@ Measured (2026-12-01, this machine, prefixes under /tmp; the windows listed on t
 scripts/linux-wine/x_windows.py under a bare Xvfb, no window manager).
 - A fresh prefix, the window list taken every second for six seconds during `wineboot -u`: without this patch
   `wineboot.exe<TAB>Wine` in four of them, among the prefix's explorer.exe windows, and no sample without it shows
-  one; the build measured against is `vanilla`, whose wineboot.exe differs from `leonida`'s by this patch alone (its
-  two string literals), the `leonida` build with the patch removed giving the same four samples.
+  one; the build measured against is `vanilla`, whose wineboot.exe differs from the patched build's by this patch alone (its
+  two string literals), the patched build with this patch removed giving the same four samples.
 - A crasher (`*(volatile int *)0 = 1`, MinGW), window list five seconds in: without this patch
   `winedbg.exe<TAB>Program Error`, and the process stays until killed; with it, no winedbg.exe window, the dump on
   stdout, and the process gone with exit status 5.
