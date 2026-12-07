@@ -48,6 +48,19 @@ check 'settings and run.sh arguments' \
   "--backend drm --force-grab-cursor -W 2560 -H 1440 -r 60 --adaptive-sync --hdr-enabled -- $S/run.sh --no-tail /games/x.exe -- --console series-s" \
   "$(line 'gamescope ' <<< "$out")"
 
+# LARP_SESSION_WSI sets ENABLE_GAMESCOPE_WSI either way, over one from linux.env or the caller.
+check 'WSI on by default' 1 "$(session -- | line 'ENABLE_GAMESCOPE_WSI=')"
+check 'WSI off' 0 "$(session LARP_SESSION_WSI=0 -- | line 'ENABLE_GAMESCOPE_WSI=')"
+check 'WSI default over an inherited 0' 1 "$(session ENABLE_GAMESCOPE_WSI=0 -- | line 'ENABLE_GAMESCOPE_WSI=')"
+check 'WSI=1 over an inherited 0' 1 \
+  "$(session ENABLE_GAMESCOPE_WSI=0 LARP_SESSION_WSI=1 -- | line 'ENABLE_GAMESCOPE_WSI=')"
+check 'WSI=0 over an inherited 1' 0 \
+  "$(session ENABLE_GAMESCOPE_WSI=1 LARP_SESSION_WSI=0 -- | line 'ENABLE_GAMESCOPE_WSI=')"
+printf 'ENABLE_GAMESCOPE_WSI=0\n' > "$WORK/linux.env"
+check 'WSI default over linux.env 0' 1 \
+  "$(env -i HOME="$WORK" PATH="$PATH" LARP_LINUX_CONFIG="$WORK/linux.env" LARP_HOME="$WORK/home" \
+    "$REPO_ROOT/linux/session.sh" --print-command | line 'ENABLE_GAMESCOPE_WSI=')"
+
 entry="$("$REPO_ROOT/linux/session.sh" --desktop-entry)"
 check 'desktop entry runs session.sh' "Exec=$S/session.sh" "$(grep '^Exec=' <<< "$entry")"
 

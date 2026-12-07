@@ -79,10 +79,12 @@ if [[ -n "${LARP_SESSION_GAMESCOPE:-}" ]]; then
   args+=("${extra[@]}")
 fi
 args+=(-- "$SCRIPT_DIR/run.sh" --no-tail "$@")
-[[ "${LARP_SESSION_WSI:-1}" != 0 ]] || export ENABLE_GAMESCOPE_WSI=0
+# Set either way: an ENABLE_GAMESCOPE_WSI=0 from linux.env or the caller must not override the session's default.
+if [[ "${LARP_SESSION_WSI:-1}" == 0 ]]; then export ENABLE_GAMESCOPE_WSI=0; else export ENABLE_GAMESCOPE_WSI=1; fi
 
 if [[ "$PRINT_ONLY" -eq 1 ]]; then
   printf 'LARP_CARD_BUDGET=%s\n' "${LARP_CARD_BUDGET:-}"
+  printf 'ENABLE_GAMESCOPE_WSI=%s\n' "$ENABLE_GAMESCOPE_WSI"
   printf 'gamescope'
   printf ' %q' "${args[@]}"
   printf '\n'
