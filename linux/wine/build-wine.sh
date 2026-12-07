@@ -4,11 +4,12 @@
 # files/lib/wine/...). linux/run.sh and linux/setup.sh run it with LARP_WINE=<that folder>
 # (docs/linux.md, "A patched Wine instead of Proton"):
 #
-#   linux/wine/build-wine.sh [larp | vanilla]
+#   linux/wine/build-wine.sh [--print-patches] [larp | vanilla]
 #   linux/wine/build-vkd3d-proton.sh <folder>
 #   linux/wine/fetch-dxgi-nvapi.sh <folder>
 #
-# larp:    the release with the patches of $TAG/series, in that order (the default).
+# larp:    the release with the patches of $TAG/series, in that order (the default), then those of
+#          $TAG/series.optional that LARP_WINE_OPTIONAL_PATCHES names (patch file names, or "all").
 # vanilla: the release as WineHQ tagged it: the control for any measurement.
 # Both come from one source tree and one build tree under $LARP_LINUX_CACHE/wine-build/$TAG. Each run first resets
 # the source to the tag and then applies the selected variant's patches. Switching variants therefore rebuilds only
@@ -25,6 +26,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 source "$SCRIPT_DIR/../common.sh"
 larp_load_dirs
 
+PRINT_PATCHES=0
+if [[ "${1:-}" == --print-patches ]]; then
+  # The patches a build would apply, in order, and nothing built: linux/tests/wine-patches.sh.
+  PRINT_PATCHES=1
+  shift
+fi
 VARIANT="${1:-larp}"
 case "$VARIANT" in
   larp|vanilla) ;;
@@ -39,8 +46,9 @@ BUILD="$WORK/build"
 BUILDS="${LARP_WINE_BUILDS:-$LARP_LINUX_DATA/wine-builds}"
 OUT="${OUT:-$BUILDS/$TAG-$VARIANT}"
 SERIES="$SCRIPT_DIR/$TAG/series"
+OPTIONAL_SERIES="$SCRIPT_DIR/$TAG/series.optional"
 
-command -v x86_64-w64-mingw32-gcc >/dev/null || {
+[[ "$PRINT_PATCHES" -eq 1 ]] || command -v x86_64-w64-mingw32-gcc >/dev/null || {
   printf 'error: no MinGW-w64 compiler (x86_64-w64-mingw32-gcc): dnf builddep wine, or see docs/linux.md\n' >&2
   exit 1
 }
@@ -68,6 +76,37 @@ if [[ "$VARIANT" == larp ]]; then
     patches+=("$SCRIPT_DIR/$TAG/$name")
   done < "$SERIES"
   [[ "${#patches[@]}" -gt 0 ]] || { printf 'error: %s names no patch\n' "$SERIES" >&2; exit 1; }
+  # The optional patches asked for, each one of series.optional's, in that file's order.
+  optional_names="${LARP_WINE_OPTIONAL_PATCHES:-}"
+  read -r -a wanted <<< "${optional_names//,/ }"
+  if [[ "${#wanted[@]}" -gt 0 ]]; then
+    [[ -f "$OPTIONAL_SERIES" ]] || { printf 'error: no %s: no optional patches for %s\n' "$OPTIONAL_SERIES" "$TAG" >&2; exit 1; }
+    optional=()
+    while read -r name; do
+      case "$name" in ''|'#'*) continue ;; esac
+      optional+=("$name")
+    done < "$OPTIONAL_SERIES"
+    for name in "${wanted[@]}"; do
+      [[ "$name" == all ]] && continue
+      case " ${optional[*]} " in
+        *" $name "*) ;;
+        *) printf 'error: LARP_WINE_OPTIONAL_PATCHES names %s, which %s does not list\n' "$name" "$OPTIONAL_SERIES" >&2; exit 1 ;;
+      esac
+    done
+    for name in "${optional[@]}"; do
+      case " ${wanted[*]} " in
+        *" all "*|*" $name "*)
+          [[ -f "$SCRIPT_DIR/$TAG/$name" ]] || { printf 'error: %s names %s, which is missing\n' "$OPTIONAL_SERIES" "$name" >&2; exit 1; }
+          patches+=("$SCRIPT_DIR/$TAG/$name")
+          ;;
+      esac
+    done
+  fi
+fi
+
+if [[ "$PRINT_PATCHES" -eq 1 ]]; then
+  for p in "${patches[@]}"; do printf '%s\n' "$(basename "$p")"; done
+  exit 0
 fi
 
 # The source: the tag, shallow, kept between runs.

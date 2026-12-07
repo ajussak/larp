@@ -109,7 +109,7 @@ Once configured, you can start the game simply with:
 
 ## A patched Wine instead of Proton (`LARP_WINE`)
 
-`linux/wine/` builds a Wine of larp's own: WineHQ's `wine-11.23` release, 64-bit only, with the three patches in `linux/wine/wine-11.23/series`, VKD3D-Proton built from source, and DXVK's `dxgi` with dxvk-nvapi for DLSS. Set `LARP_WINE` to that folder (in the environment or in `linux.env`), and `linux/setup.sh` and `linux/run.sh` then run larp with that Wine directly, without umu or Proton:
+`linux/wine/` builds a Wine of larp's own: WineHQ's `wine-11.23` release, 64-bit only, with the patches in `linux/wine/wine-11.23/series` (plus, on request, the optional ones in `series.optional`), VKD3D-Proton built from source, and DXVK's `dxgi` with dxvk-nvapi for DLSS. Set `LARP_WINE` to that folder (in the environment or in `linux.env`), and `linux/setup.sh` and `linux/run.sh` then run larp with that Wine directly, without umu or Proton:
 
 ```bash
 linux/wine/build-wine.sh                 # wine-11.23 + the patches -> ~/.local/share/larp/wine-builds/wine-11.23-larp
@@ -125,9 +125,11 @@ Why a Wine of its own rather than Proton: larp needs only Wine, VKD3D-Proton and
 
 ### What the patches change and why
 
-Each patch's header gives the details and the measurements. All three are LGPL-2.1-or-later, like the Wine source they change.
+Each patch's header gives the details and the measurements. All are LGPL-2.1-or-later, like the Wine source they change.
 
-- **`ntdll-virtual-locks.patch`**: In 11.23, every address-space call (`VirtualProtect`, `VirtualQuery`, `GetWriteWatch`/`ResetWriteWatch`, `QueryWorkingSetEx`) and every page fault Wine handles takes one recursive mutex. A runtime that guards title memory from several threads, as larp does, therefore spends most of those calls waiting for the others. The patch turns that mutex into a reader-writer lock and adds 64 striped locks for protection changes within a 64 KiB block. Queries and the kernel-backed write-watch calls take it shared. An access violation on a committed page that is neither guarded nor watched is answered without the lock. Measured with 7 other threads changing protections (i7-10700KF):
+**Optional patches** (`series.optional`) are not applied by default. `LARP_WINE_OPTIONAL_PATCHES` names the ones to apply (file names, separated by spaces or commas, or `all`), in the environment or in `linux.env`. They are applied after the series, and `BUILD.txt` lists every patch a build carries. `linux/wine/build-wine.sh --print-patches` shows the list without building anything. `ntdll-virtual-locks.patch` is optional because it changes ntdll's address-space locking and fault paths: it is measured and passes Wine's tests, but it is waiting for review by someone who knows ntdll. Turn it on with `LARP_WINE_OPTIONAL_PATCHES=ntdll-virtual-locks.patch`.
+
+- **`ntdll-virtual-locks.patch`** (optional): In 11.23, every address-space call (`VirtualProtect`, `VirtualQuery`, `GetWriteWatch`/`ResetWriteWatch`, `QueryWorkingSetEx`) and every page fault Wine handles takes one recursive mutex. A runtime that guards title memory from several threads, as larp does, therefore spends most of those calls waiting for the others. The patch turns that mutex into a reader-writer lock and adds 64 striped locks for protection changes within a 64 KiB block. Queries and the kernel-backed write-watch calls take it shared. An access violation on a committed page that is neither guarded nor watched is answered without the lock. Measured with 7 other threads changing protections (i7-10700KF):
   - `VirtualQuery`: 3.5 / 598 / 27.6 µs without the patch, 1.1 / 7.8 / 1.8 µs with it (median / p99 / mean);
   - a 64 KiB `VirtualProtect`: the p99 drops from 1,400 to 96 µs.
 
